@@ -1,7 +1,5 @@
-import { get } from 'node:http'
-import { setUser } from '../config'
-import { getUserByName, createUser, resetUsers } from '../lib/db/queries/users.js'
-import { is } from 'drizzle-orm';
+import { setUser, readConfig } from '../config'
+import { getUserByName, createUser, resetUsers, getAllUsers } from '../lib/db/queries/users.js'
 
 
 export async function handlerLogin(cmdName: string, ...args: string[]) {
@@ -33,11 +31,28 @@ async function isUserExist(username: string) {
 
 
 export async function handlerReset(cmdName: string, ...args: string[]) {
-    try{
+    try {
         await resetUsers()
         console.log("All users have been reset")
     } catch (error) {
-        throw new Error("Failed to reset users: "  )
+        throw new Error("Failed to reset users")
     }
 
+}
+
+export async function handlerUsers(cmdName: string, ...args: string[]) {
+    const currentUserName = readConfig().currentUserName;
+    try {
+        const users = await getAllUsers();
+        if (users.length === 0) {
+            console.log("No users found.");
+        } else {
+            console.log("Users:");
+            users.forEach(user => {
+                console.log(`- ${user.name}${user.name === currentUserName ? " (current)" : ""}`);
+            });
+        }
+    } catch (error) {
+        throw new Error("Failed to retrieve users: ");
+    }
 }
