@@ -1,6 +1,6 @@
 import { get } from 'node:http'
 import { setUser } from '../config'
-import { getUserByName, createUser } from '../lib/db/queries/users.js'
+import { getUserByName, createUser, resetUsers } from '../lib/db/queries/users.js'
 import { is } from 'drizzle-orm';
 
 
@@ -31,3 +31,13 @@ async function isUserExist(username: string) {
     return user ? true : false;
 }
 
+
+export async function handlerReset(cmdName: string, ...args: string[]) {
+    try{
+        await resetUsers()
+        console.log("All users have been reset")
+    } catch (error) {
+        throw new Error("Failed to reset users: "  )
+    }
+
+}
