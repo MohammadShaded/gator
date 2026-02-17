@@ -7,6 +7,7 @@ async function main() {
 
     const commandRegistry: CommandRegistry = {};
     registerCommand(commandRegistry, 'login', handlerLogin);
+    registerCommand(commandRegistry, 'register', handlerRegister);
     const params = process.argv.slice(2);
     const commandName = params[0]
     const args = params.slice(1);
