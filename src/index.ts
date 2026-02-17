@@ -1,6 +1,6 @@
 import { setUser, readConfig } from "./config.js";
 import { CommandRegistry, registerCommand, runCommand } from "./commands/commands.js";
-import { handlerLogin, handlerRegister, handlerReset } from "./commands/users.js";
+import { handlerLogin, handlerRegister, handlerReset,handlerUsers } from "./commands/users.js";
 import { conn } from "./lib/db/index.js";
 
 async function main() {
@@ -9,6 +9,7 @@ async function main() {
     registerCommand(commandRegistry, 'login', handlerLogin);
     registerCommand(commandRegistry, 'register', handlerRegister);
     registerCommand(commandRegistry, 'reset', handlerReset);
+    registerCommand(commandRegistry, 'users', handlerUsers);
     const params = process.argv.slice(2);
     const commandName = params[0]
     const args = params.slice(1);
