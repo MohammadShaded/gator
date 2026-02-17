@@ -1,9 +1,19 @@
 import { setUser, readConfig } from "./config.js";
+import { CommandRegistry, registerCommand, runCommand } from "./commands/commands.js";
+import { handlerLogin, handlerRegister } from "./commands/users.js";
+import { conn } from "./lib/db/index.js";
 
-function main() {
-    setUser('shadid');
-    const config = readConfig();
-    console.log(config);
+async function main() {
+
+    const commandRegistry: CommandRegistry = {};
+    registerCommand(commandRegistry, 'login', handlerLogin);
+    const params = process.argv.slice(2);
+    const commandName = params[0]
+    const args = params.slice(1);
+
+    await runCommand(commandRegistry, commandName, ...args)
+    await conn.end();
+    process.exit(0)
 }
 
 main();
