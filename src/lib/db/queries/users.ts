@@ -20,3 +20,12 @@ export async function resetUsers(){
     throw error;
   }
 }
+
+export async function getAllUsers() {
+  try {
+    const result = await db.select().from(users);
+    return result;
+  } catch (error) {
+    throw error;
+  }
+}
