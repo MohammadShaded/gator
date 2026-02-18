@@ -1,4 +1,4 @@
-import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser } from "src/lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser, deleteFeedFollowByUserAndUrl } from "src/lib/db/queries/feeds.js";
 import { fetchRSSFeed, RSSFeed, RSSItem } from "../lib/RSS/rss.js";
 import { getUserById } from "src/lib/db/queries/users.js";
 import { Feed, User } from "src/lib/db/schema.js";
@@ -73,4 +73,12 @@ export async function handlerFollowing(cmdName: string, user: User, ...args: str
             console.log(`* ${follow.feedName}`);
         }
     }
+}
+
+export async function handlerUnfollow(cmdName: string, user: User, ...args: string[]) {
+    if (args.length < 1)
+        throw new Error("the unfollow handler expects a single argument, the feed url")
+    const url = args[0];
+    await deleteFeedFollowByUserAndUrl(user.id, url);
+    console.log(`Successfully unfollowed ${url}`);
 }

@@ -1,6 +1,6 @@
 import { db } from "..";
 import { feeds, feeds_follows, users } from "../schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export async function createFeed(name:string,url:string, userId:string){
     const [result] = await db.insert(feeds).values({ name, url, userId }).returning();
@@ -59,4 +59,15 @@ export async function getFeedFollowsForUser(userId: string) {
     .where(eq(feeds_follows.userId, userId));
 
   return result;
+}
+
+export async function deleteFeedFollowByUserAndUrl(userId: string, feedUrl: string) {
+  const feed = await getFeedByUrl(feedUrl);
+  if (!feed) {
+    throw new Error(`Feed with URL ${feedUrl} not found`);
+  }
+  
+  await db
+    .delete(feeds_follows)
+    .where(and(eq(feeds_follows.userId, userId), eq(feeds_follows.feedId, feed.id)));
 }
