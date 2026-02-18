@@ -29,3 +29,8 @@ export async function getAllUsers() {
     throw error;
   }
 }
+
+export async function getUserById(id:string){
+    const result = await db.select().from(users).where(eq(users.id, id));
+    return result[0]? result[0] : null;
+}

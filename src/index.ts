@@ -1,6 +1,6 @@
 import { setUser, readConfig } from "./config.js";
 import { CommandRegistry, registerCommand, runCommand } from "./commands/commands.js";
-import { handlerAddFeed, handlerAggregate } from "./commands/feeds.js";
+import { handlerAddFeed, handlerAggregate, handlerFeeds } from "./commands/feeds.js";
 import { handlerLogin, handlerRegister, handlerReset,handlerUsers } from "./commands/users.js";
 import { conn } from "./lib/db/index.js";
 
@@ -13,6 +13,7 @@ async function main() {
     registerCommand(commandRegistry, 'users', handlerUsers);
     registerCommand(commandRegistry, 'agg', handlerAggregate);
     registerCommand(commandRegistry, 'addfeed', handlerAddFeed);
+    registerCommand(commandRegistry, 'feeds', handlerFeeds);
     const params = process.argv.slice(2);
     const commandName = params[0]
     const args = params.slice(1);

@@ -1,7 +1,7 @@
-import { createFeed } from "src/lib/db/queries/feeds.js";
+import { createFeed, getAllFeeds } from "src/lib/db/queries/feeds.js";
 import { fetchRSSFeed, RSSFeed, RSSItem } from "../lib/RSS/rss.js";
 import { readConfig } from "src/config.js";
-import { getUserByName } from "src/lib/db/queries/users.js";
+import { getUserById, getUserByName } from "src/lib/db/queries/users.js";
 import { Feed, User } from "src/lib/db/schema.js";
 
 export async function handlerAggregate(cmdName: string, ...args: string[]) {
@@ -46,3 +46,17 @@ function printFeed(feed: Feed, user: User){
     console.log(`Feed URL: ${feed.url}`);
     console.log(`Added by User: ${user.name}`);
 }
+
+export async function handlerFeeds(cmdName: string, ...args: string[]) {
+    const feeds = await getAllFeeds();
+    if (feeds.length === 0) {
+        console.log("No feeds found.");
+    } else {
+        console.log("Feeds:");
+        for (const feed of feeds) {
+            const user = await getUserById(feed.userId);
+            printFeed(feed, user!);
+        }
+    }
+    
+}   
