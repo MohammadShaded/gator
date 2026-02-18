@@ -1,7 +1,6 @@
-import { createFeed, getAllFeeds } from "src/lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser } from "src/lib/db/queries/feeds.js";
 import { fetchRSSFeed, RSSFeed, RSSItem } from "../lib/RSS/rss.js";
-import { readConfig } from "src/config.js";
-import { getUserById, getUserByName } from "src/lib/db/queries/users.js";
+import { getUserById } from "src/lib/db/queries/users.js";
 import { Feed, User } from "src/lib/db/schema.js";
 
 export async function handlerAggregate(cmdName: string, ...args: string[]) {
@@ -24,24 +23,18 @@ function printFeedContent(feed: RSSFeed) {
     });
 }
 
-export async function handlerAddFeed(cmdName: string, ...args: string[]) {
-    const currentUserName = readConfig().currentUserName;
-    const user = await getUserByName(currentUserName);
-    if (!user) {
-        throw new Error("No user is currently logged in. Please log in to add a feed.");
-    }
-
-    const userId = user.id;
-
+export async function handlerAddFeed(cmdName: string, user: User, ...args: string[]) {
     if (args.length < 2)
         throw new Error("the add feed handler expects two arguments, the feed name and the feed url")
     const feedName = args[0];
     const feedUrl = args[1];
-    const newFeed = await createFeed(feedName, feedUrl, userId);
+    const newFeed = await createFeed(feedName, feedUrl, user.id);
+    const feedFollow = await createFeedFollow(newFeed.id, user.id);
     console.log(`Feed added successfully: ${newFeed.name} (${newFeed.url})`);
+    console.log(`${user.name} is now following ${feedFollow.feedName}`);
 }
 
-function printFeed(feed: Feed, user: User){
+function printFeed(feed: Feed, user: User) {
     console.log(`Feed Name: ${feed.name}`);
     console.log(`Feed URL: ${feed.url}`);
     console.log(`Added by User: ${user.name}`);
@@ -58,5 +51,26 @@ export async function handlerFeeds(cmdName: string, ...args: string[]) {
             printFeed(feed, user!);
         }
     }
-    
-}   
+}
+export async function handlerFollow(cmdName: string, user: User, ...args: string[]) {
+    if (args.length < 1)
+        throw new Error("the follow feed handler expects a single argument, the feed url")
+    const url = args[0];
+    const feed = await getFeedByUrl(url);
+    if (!feed) {
+        throw new Error("Feed not found. Please check the URL and try again.");
+    }
+    const feedFollow = await createFeedFollow(feed.id, user.id);
+    console.log(`${feedFollow.userName} is now following ${feedFollow.feedName}`);
+}
+
+export async function handlerFollowing(cmdName: string, user: User, ...args: string[]) {
+    const feedFollows = await getFeedFollowsForUser(user.id);
+    if (feedFollows.length === 0) {
+        console.log("You are not following any feeds.");
+    } else {
+        for (const follow of feedFollows) {
+            console.log(`* ${follow.feedName}`);
+        }
+    }
+}
