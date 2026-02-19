@@ -1,25 +1,80 @@
-import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser, deleteFeedFollowByUserAndUrl } from "src/lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser, deleteFeedFollowByUserAndUrl, markFeedFetched, getNextFeedToFetch } from "src/lib/db/queries/feeds.js";
 import { fetchRSSFeed, RSSFeed, RSSItem } from "../lib/RSS/rss.js";
 import { getUserById } from "src/lib/db/queries/users.js";
 import { Feed, User } from "src/lib/db/schema.js";
 
-export async function handlerAggregate(cmdName: string, ...args: string[]) {
-
-    const feedUrls = 'https://www.wagslane.dev/index.xml';
-    const feed = await fetchRSSFeed(feedUrls);
-    printFeedContent(feed);
+function parseDuration(durationStr: string): number {
+    const regex = /^(\d+)(ms|s|m|h)$/;
+    const match = durationStr.match(regex);
+    if (!match) {
+        throw new Error(`Invalid duration format: ${durationStr}. Use formats like 1s, 1m, 1h, or 100ms`);
+    }
+    const value = parseInt(match[1], 10);
+    const unit = match[2];
+    switch (unit) {
+        case 'ms': return value;
+        case 's': return value * 1000;
+        case 'm': return value * 60 * 1000;
+        case 'h': return value * 60 * 60 * 1000;
+        default: throw new Error(`Unknown time unit: ${unit}`);
+    }
 }
 
-function printFeedContent(feed: RSSFeed) {
-    console.log(`Feed Title: ${feed.channel.title}`);
-    console.log(`Feed Link: ${feed.channel.link}`);
-    console.log(`Feed Description: ${feed.channel.description}`);
-    console.log("Items:");
-    feed.channel.item.forEach(item => {
-        console.log(`- Title: ${item.title}`);
-        console.log(`  Link: ${item.link}`);
-        console.log(`  Description: ${item.description}`);
-        console.log(`  Publication Date: ${item.pubDate}`);
+function formatDuration(ms: number): string {
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}m${remainingSeconds}s`;
+}
+
+async function scrapeFeeds() {
+    const feed = await getNextFeedToFetch();
+    if (!feed) {
+        console.log("No feeds to fetch.");
+        return;
+    }
+    
+    console.log(`Fetching feed: ${feed.name} (${feed.url})`);
+    await markFeedFetched(feed.id);
+    
+    try {
+        const rssFeed = await fetchRSSFeed(feed.url);
+        console.log(`Found ${rssFeed.channel.item.length} posts in ${feed.name}:`);
+        for (const item of rssFeed.channel.item) {
+            console.log(`  - ${item.title}`);
+        }
+    } catch (error) {
+        console.error(`Error fetching feed ${feed.name}: ${error}`);
+    }
+}
+
+export async function handlerAggregate(cmdName: string, ...args: string[]) {
+    if (args.length < 1) {
+        throw new Error("the agg command expects a single argument: time_between_reqs (e.g., 1s, 1m, 1h)");
+    }
+    
+    const timeBetweenRequests = parseDuration(args[0]);
+    console.log(`Collecting feeds every ${formatDuration(timeBetweenRequests)}`);
+    
+    const handleError = (err: Error) => {
+        console.error(`Error during scrape: ${err.message}`);
+    };
+    
+    // Run immediately
+    scrapeFeeds().catch(handleError);
+    
+    // Then run on interval
+    const interval = setInterval(() => {
+        scrapeFeeds().catch(handleError);
+    }, timeBetweenRequests);
+    
+    // Wait for SIGINT to stop
+    await new Promise<void>((resolve) => {
+        process.on("SIGINT", () => {
+            console.log("\nShutting down feed aggregator...");
+            clearInterval(interval);
+            resolve();
+        });
     });
 }
 
