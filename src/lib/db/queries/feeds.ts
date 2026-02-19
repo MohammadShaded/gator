@@ -1,6 +1,6 @@
 import { db } from "..";
 import { feeds, feeds_follows, users } from "../schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 export async function createFeed(name:string,url:string, userId:string){
     const [result] = await db.insert(feeds).values({ name, url, userId }).returning();
@@ -70,4 +70,21 @@ export async function deleteFeedFollowByUserAndUrl(userId: string, feedUrl: stri
   await db
     .delete(feeds_follows)
     .where(and(eq(feeds_follows.userId, userId), eq(feeds_follows.feedId, feed.id)));
+}
+
+export async function markFeedFetched(feedId: string) {
+  const now = new Date();
+  await db
+    .update(feeds)
+    .set({ lastFetchedAt: now, updatedAt: now })
+    .where(eq(feeds.id, feedId));
+}
+
+export async function getNextFeedToFetch() {
+  const [feed] = await db
+    .select()
+    .from(feeds)
+    .orderBy(sql`${feeds.lastFetchedAt} ASC NULLS FIRST`)
+    .limit(1);
+  return feed;
 }
