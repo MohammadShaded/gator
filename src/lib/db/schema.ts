@@ -19,7 +19,7 @@ export const feeds = pgTable("feeds", {
     userId: uuid("userId")
         .notNull()
         .references(() => users.id, { onDelete: "cascade" }),
-
+    lastFetchedAt: timestamp("lastFetchedAt"),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     updatedAt: timestamp("updatedAt")
         .notNull()
