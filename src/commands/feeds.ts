@@ -1,4 +1,4 @@
-import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser, deleteFeedFollowByUserAndUrl, markFeedFetched, getNextFeedToFetch } from "src/lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, getAllFeeds, getFeedByUrl, getFeedFollowsForUser, deleteFeedFollowByUserAndUrl, markFeedFetched, getNextFeedToFetch, createPost, getPostsForUser } from "src/lib/db/queries/feeds.js";
 import { fetchRSSFeed, RSSFeed, RSSItem } from "../lib/RSS/rss.js";
 import { getUserById } from "src/lib/db/queries/users.js";
 import { Feed, User } from "src/lib/db/schema.js";
@@ -27,6 +27,12 @@ function formatDuration(ms: number): string {
     return `${minutes}m${remainingSeconds}s`;
 }
 
+function parsePublishedDate(dateStr: string | undefined): Date | null {
+    if (!dateStr) return null;
+    const date = new Date(dateStr);
+    return isNaN(date.getTime()) ? null : date;
+}
+
 async function scrapeFeeds() {
     const feed = await getNextFeedToFetch();
     if (!feed) {
@@ -39,9 +45,19 @@ async function scrapeFeeds() {
     
     try {
         const rssFeed = await fetchRSSFeed(feed.url);
-        console.log(`Found ${rssFeed.channel.item.length} posts in ${feed.name}:`);
+        console.log(`Found ${rssFeed.channel.item.length} posts in ${feed.name}`);
+        
         for (const item of rssFeed.channel.item) {
-            console.log(`  - ${item.title}`);
+            const post = await createPost({
+                title: item.title,
+                url: item.link,
+                description: item.description || null,
+                publishedAt: parsePublishedDate(item.pubDate),
+                feedId: feed.id,
+            });
+            if (post) {
+                console.log(`  Saved: ${post.title}`);
+            }
         }
     } catch (error) {
         console.error(`Error fetching feed ${feed.name}: ${error}`);
@@ -136,4 +152,33 @@ export async function handlerUnfollow(cmdName: string, user: User, ...args: stri
     const url = args[0];
     await deleteFeedFollowByUserAndUrl(user.id, url);
     console.log(`Successfully unfollowed ${url}`);
+}
+
+export async function handlerBrowse(cmdName: string, user: User, ...args: string[]) {
+    const limit = args.length > 0 ? parseInt(args[0], 10) : 2;
+    if (isNaN(limit) || limit < 1) {
+        throw new Error("Invalid limit. Please provide a positive number.");
+    }
+    
+    const posts = await getPostsForUser(user.id, limit);
+    if (posts.length === 0) {
+        console.log("No posts found. Follow some feeds and run 'agg' to fetch posts.");
+    } else {
+        for (const post of posts) {
+            console.log(`Title: ${post.title}`);
+            console.log(`  Feed: ${post.feedName}`);
+            console.log(`  URL: ${post.url}`);
+            if (post.publishedAt) {
+                console.log(`  Published: ${post.publishedAt.toISOString()}`);
+            }
+            if (post.description) {
+                // Truncate description if too long
+                const desc = post.description.length > 200 
+                    ? post.description.substring(0, 200) + "..." 
+                    : post.description;
+                console.log(`  Description: ${desc}`);
+            }
+            console.log();
+        }
+    }
 }
